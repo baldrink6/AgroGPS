@@ -1,0 +1,750 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101914">
+<title>AgroGPS</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+:root{
+ --bg:#0c130f;--panel:#17231b;--panel2:#202e24;
+ --green:#8be34d;--green2:#b3f47b;--white:#f1f5ef;
+ --muted:#9eafa0;--red:#ff6565;--line:#304236;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--white);
+ font-family:Arial,Helvetica,sans-serif;font-size:14px}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0}
+header{padding:15px 17px;background:#111c15;border-bottom:1px solid var(--line);
+ display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:500}
+.logo{font-size:21px;font-weight:900;letter-spacing:1px}
+.logo span{color:var(--green)}
+.status{font-size:11px;color:var(--green)}
+main{padding:13px;padding-bottom:90px;max-width:900px;margin:auto}
+.page{display:none;animation:appear .2s ease}
+.page.active{display:block}
+@keyframes appear{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}
+h2{font-size:21px;margin:8px 0 15px}
+h3{font-size:15px;margin:0 0 12px}
+p{color:var(--muted);line-height:1.5}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin-bottom:13px}
+.hero{height:220px;border-radius:18px;overflow:hidden;position:relative;
+ background:linear-gradient(0deg,rgba(0,0,0,.85),rgba(0,0,0,.08)),url('portada.png') center/cover no-repeat,#263a2a}
+.heroText{position:absolute;bottom:16px;left:17px;right:17px}
+.heroText h1{font-size:27px;margin:0 0 5px}
+.heroText p{margin:0;color:#e1ebdc}
+.btn{padding:12px 14px;border-radius:10px;background:var(--green);color:#13200e;font-weight:bold}
+.btn.secondary{background:#2a3a2e;color:var(--white);border:1px solid #405544}
+.btn.danger{background:#512626;color:#ffdede}
+.btn.small{padding:8px 10px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{background:var(--panel2);padding:14px;border-radius:12px}
+.stat strong{display:block;font-size:23px;color:var(--green);margin-top:5px}
+.stat span{font-size:11px;color:var(--muted)}
+label{display:block;color:var(--muted);font-size:12px;margin:11px 0 5px}
+input,select,textarea{width:100%;background:#0e1711;color:white;border:1px solid #3a4c3e;
+ border-radius:9px;padding:11px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--green)}
+textarea{min-height:65px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#111b14;border-top:1px solid var(--line);
+ display:flex;justify-content:space-around;z-index:1000;padding:8px 2px calc(8px + env(safe-area-inset-bottom))}
+.nav button{background:none;color:var(--muted);font-size:10px;padding:5px 2px;flex:1}
+.nav button b{display:block;font-size:19px;margin-bottom:3px}
+.nav button.active{color:var(--green)}
+#mainMap,#recordMap{height:330px;width:100%;border-radius:12px;background:#26352a;z-index:1}
+.mapTools{margin-top:12px}
+.toolGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tool{padding:11px;background:#243329;color:white;border:1px solid #435847;border-radius:9px;text-align:left}
+.tool.selected{border-color:var(--green);background:#304b32;color:var(--green2)}
+.colorRow{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.colorRow input{width:45px;height:38px;padding:3px}
+.message{font-size:12px;color:var(--green);margin-top:8px;min-height:16px}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item strong{display:block;margin-bottom:5px}
+.tag{display:inline-block;padding:4px 7px;border-radius:20px;background:#304632;color:var(--green2);font-size:10px;margin:3px 3px 3px 0}
+.tag.pending{background:#493c21;color:#ffdb81}
+.tag.done{background:#23452c;color:#9af0a3}
+.muted{color:var(--muted);font-size:12px}
+.empty{text-align:center;padding:25px;color:var(--muted)}
+hr{border:0;border-top:1px solid var(--line);margin:13px 0}
+@media(min-width:700px){main{padding:22px}.hero{height:300px}#mainMap,#recordMap{height:440px}}
+</style>
+</head>
+
+<body>
+<header>
+ <div class="logo">AGRO<span>GPS</span></div>
+ <div class="status" id="connection">● Sistema listo</div>
+</header>
+
+<main>
+
+<section class="page active" id="home">
+ <div class="hero">
+  <div class="heroText">
+   <h1>AgroGPS</h1>
+   <p>Control inteligente de tus aplicaciones agrícolas.</p>
+  </div>
+ </div>
+ <div class="grid" style="margin-top:13px">
+  <div class="stat"><span>REGISTROS</span><strong id="totalRecords">0</strong></div>
+  <div class="stat"><span>PENDIENTES</span><strong id="totalPending">0</strong></div>
+  <div class="stat"><span>LITROS APLICADOS</span><strong id="totalLitres">0</strong></div>
+  <div class="stat"><span>SECTORES</span><strong id="totalSectors">0</strong></div>
+ </div>
+ <div class="card" style="margin-top:13px">
+  <h3>Accesos rápidos</h3>
+  <div class="actions">
+   <button class="btn" onclick="showPage('record')">＋ Registrar aplicación</button>
+   <button class="btn secondary" onclick="showPage('map')">⌖ Abrir mapa</button>
+  </div>
+ </div>
+ <div class="card">
+  <h3>Última actividad</h3>
+  <div id="homeRecent" class="empty">Todavía no hay registros.</div>
+ </div>
+</section>
+
+<section class="page" id="map">
+ <h2>Mapa GPS</h2>
+ <div class="card">
+  <div class="row">
+   <div>
+    <label>Tipo de mapa</label>
+    <select id="mainBase" onchange="changeBase('main')">
+     <option value="sat">Satélite</option>
+     <option value="street">Mapa gráfico</option>
+    </select>
+   </div>
+   <div>
+    <label>Información del mapa</label>
+    <select id="mainLabels" onchange="changeLabels('main')">
+     <option value="both">Nombres y caminos</option>
+     <option value="places">Solo nombres</option>
+     <option value="roads">Solo caminos</option>
+     <option value="none">Sin etiquetas</option>
+    </select>
+   </div>
+  </div>
+  <div id="mainMap"></div>
+  <div class="message" id="mainGpsMessage">Mapa preparado.</div>
+  <div class="actions" style="margin-top:9px">
+   <button class="btn" onclick="locateUser('main')">⌖ Mi ubicación</button>
+   <button class="btn secondary" onclick="fitAll()">Ver todos los registros</button>
+  </div>
+ </div>
+ <div class="card mapTools">
+  <h3>Herramientas de marcado</h3>
+  <p>Selecciona una herramienta y después marca directamente sobre el mapa.</p>
+  <div class="toolGrid">
+   <button class="tool selected" data-tool="polygon" onclick="setTool('polygon')">▰ Sector completo</button>
+   <button class="tool" data-tool="border" onclick="setTool('border')">〰 Bordes de sector</button>
+   <button class="tool" data-tool="road" onclick="setTool('road')">━ Bordes de caminos</button>
+   <button class="tool" data-tool="channel" onclick="setTool('channel')">≈ Canales y sequías</button>
+   <button class="tool" data-tool="point" onclick="setTool('point')">● Punto de referencia</button>
+  </div>
+  <label>Color del marcado</label>
+  <div class="colorRow">
+   <input type="color" id="drawColor" value="#8be34d">
+   <span class="muted">Elige un color para identificar el trabajo.</span>
+  </div>
+  <div class="actions" style="margin-top:12px">
+   <button class="btn" onclick="finishDrawing()">Guardar dibujo</button>
+   <button class="btn secondary" onclick="undoDrawing()">Deshacer punto</button>
+   <button class="btn danger" onclick="clearDrawing()">Cancelar dibujo</button>
+  </div>
+  <div class="message" id="drawMessage">Selecciona una herramienta para comenzar.</div>
+ </div>
+</section>
+
+<section class="page" id="tasks">
+ <h2>Tareas pendientes</h2>
+ <p>Los trabajos se controlan por sector y tipo de aplicación. Completar un tipo no elimina los demás.</p>
+ <div class="card">
+  <div class="actions">
+   <button class="btn secondary small" onclick="renderTasks()">Actualizar</button>
+   <button class="btn small" onclick="showPage('record')">＋ Nuevo trabajo</button>
+  </div>
+  <div id="taskList"></div>
+ </div>
+</section>
+
+<section class="page" id="record">
+ <h2>Registro de aplicación</h2>
+ <div class="card">
+  <h3>Datos del trabajo</h3>
+  <label>Sector o lugar aplicado</label>
+  <input id="sector" placeholder="Ej. Sector norte, potrero 1">
+  <label>Tipo de trabajo</label>
+  <select id="workType">
+   <option value="Sector completo">Sector completo</option>
+   <option value="Bordes de sectores">Bordes de sectores</option>
+   <option value="Bordes de caminos">Bordes de caminos</option>
+   <option value="Canales y sequías">Canales y sequías</option>
+   <option value="Punto de referencia">Punto de referencia</option>
+  </select>
+  <div class="row">
+   <div>
+    <label>Litros aplicados</label>
+    <input id="litres" type="number" min="0" step="0.1" placeholder="0">
+   </div>
+   <div>
+    <label>Fecha</label>
+    <input id="date" type="date">
+   </div>
+  </div>
+  <label>Estado del trabajo</label>
+  <select id="workStatus">
+   <option value="Pendiente">Pendiente</option>
+   <option value="Terminado">Terminado</option>
+  </select>
+  <label>Observaciones</label>
+  <textarea id="notes" placeholder="Detalles del trabajo realizado..."></textarea>
+ </div>
+
+ <div class="card">
+  <h3>Ubicación y recorrido</h3>
+  <div class="row">
+   <div>
+    <label>Tipo de mapa</label>
+    <select id="recordBase" onchange="changeBase('record')">
+     <option value="sat">Satélite</option>
+     <option value="street">Mapa gráfico</option>
+    </select>
+   </div>
+   <div>
+    <label>Etiquetas</label>
+    <select id="recordLabels" onchange="changeLabels('record')">
+     <option value="both">Nombres y caminos</option>
+     <option value="places">Solo nombres</option>
+     <option value="roads">Solo caminos</option>
+     <option value="none">Sin etiquetas</option>
+    </select>
+   </div>
+  </div>
+  <div id="recordMap"></div>
+  <div class="message" id="recordGpsMessage">Puedes marcar manualmente o usar GPS.</div>
+  <div class="actions" style="margin-top:9px">
+   <button class="btn" onclick="locateUser('record')">⌖ Mi ubicación</button>
+   <button class="btn secondary" onclick="useMainDrawing()">Usar dibujo del mapa</button>
+  </div>
+  <hr>
+  <h3>GPS automático</h3>
+  <p>El GPS comienza únicamente cuando presionas Iniciar. Mantén la página abierta durante el recorrido.</p>
+  <div class="actions">
+   <button class="btn" id="gpsStart" onclick="startGPS()">▶ Iniciar</button>
+   <button class="btn secondary" id="gpsPause" onclick="pauseGPS()" disabled>Ⅱ Pausar</button>
+   <button class="btn secondary" id="gpsResume" onclick="resumeGPS()" disabled>▶ Continuar</button>
+   <button class="btn danger" id="gpsStop" onclick="stopGPS()" disabled>■ Finalizar</button>
+  </div>
+  <div class="message" id="trackingMessage">GPS detenido.</div>
+  <hr>
+  <h3>Marcado manual en este mapa</h3>
+  <div class="toolGrid">
+   <button class="tool selected" data-record-tool="polygon" onclick="setRecordTool('polygon')">▰ Área</button>
+   <button class="tool" data-record-tool="border" onclick="setRecordTool('border')">〰 Borde</button>
+   <button class="tool" data-record-tool="road" onclick="setRecordTool('road')">━ Camino</button>
+   <button class="tool" data-record-tool="channel" onclick="setRecordTool('channel')">≈ Canal</button>
+  </div>
+  <label>Color del registro</label>
+  <input type="color" id="recordColor" value="#8be34d">
+  <div class="actions" style="margin-top:10px">
+   <button class="btn" onclick="finishRecordDrawing()">Guardar marcado</button>
+   <button class="btn secondary" onclick="undoRecordDrawing()">Deshacer</button>
+   <button class="btn danger" onclick="clearRecordDrawing()">Cancelar</button>
+  </div>
+ </div>
+ <button class="btn" style="width:100%;padding:15px" onclick="saveRecord()">GUARDAR REGISTRO DE APLICACIÓN</button>
+ <div class="message" id="saveMessage"></div>
+</section>
+
+<section class="page" id="activity">
+ <h2>Actividad</h2>
+ <div class="card">
+  <label>Resumen por período</label>
+  <select id="activityPeriod" onchange="renderActivity()">
+   <option value="day">Hoy</option>
+   <option value="week">Esta semana</option>
+   <option value="month">Este mes</option>
+  </select>
+  <div class="grid" style="margin-top:12px">
+   <div class="stat"><span>TRABAJOS</span><strong id="activityCount">0</strong></div>
+   <div class="stat"><span>LITROS</span><strong id="activityLitres">0</strong></div>
+  </div>
+  <div id="activityList"></div>
+ </div>
+</section>
+
+<section class="page" id="history">
+ <h2>Historial</h2>
+ <div class="card">
+  <label>Buscar sector o tipo de trabajo</label>
+  <input id="historySearch" placeholder="Escribe para buscar..." oninput="renderHistory()">
+  <label>Filtrar estado</label>
+  <select id="historyFilter" onchange="renderHistory()">
+   <option value="Todos">Todos</option>
+   <option value="Terminado">Terminado</option>
+   <option value="Pendiente">Pendiente</option>
+  </select>
+  <div id="historyList"></div>
+ </div>
+ <div class="card">
+  <h3>Respaldo de información</h3>
+  <p>Guarda una copia de tus registros o restaura una copia anterior.</p>
+  <div class="actions">
+   <button class="btn" onclick="exportCSV()">Exportar CSV</button>
+   <button class="btn secondary" onclick="backupData()">Crear respaldo</button>
+  </div>
+  <label>Restaurar respaldo JSON</label>
+  <input type="file" id="restoreFile" accept=".json,application/json" onchange="restoreData(event)">
+ </div>
+</section>
+
+</main>
+
+<nav class="nav">
+ <button class="active" data-page="home" onclick="showPage('home')"><b>⌂</b>Inicio</button>
+ <button data-page="map" onclick="showPage('map')"><b>⌖</b>Mapa</button>
+ <button data-page="tasks" onclick="showPage('tasks')"><b>☷</b>Tareas</button>
+ <button data-page="record" onclick="showPage('record')"><b>＋</b>Registro</button>
+ <button data-page="activity" onclick="showPage('activity')"><b>▥</b>Actividad</button>
+ <button data-page="history" onclick="showPage('history')"><b>▤</b>Historial</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+
+const KEY="agrogps_records_v3";
+let records=loadRecords();
+let mainMap=null,recordMap=null;
+let mainLayers=null,recordLayers=null;
+let mainDrawing=[],recordDrawing=[];
+let mainDrawLayer=null,recordDrawLayer=null;
+let mainTool="polygon",recordTool="polygon";
+let mainSavedLayers=null,recordSavedLayers=null;
+let gpsWatch=null,gpsActive=false,gpsPaused=false,gpsPoints=[];
+let gpsAccuracy=null;
+let userMarkers={};
+
+function loadRecords(){
+ try{return JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){return []}
+}
+function persist(){
+ try{localStorage.setItem(KEY,JSON.stringify(records));return true}
+ catch(e){alert("No se pudo guardar. El almacenamiento del dispositivo podría estar lleno.");return false}
+}
+function today(){return new Date().toISOString().slice(0,10)}
+document.getElementById("date").value=today();
+
+function showPage(id){
+ document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
+ setTimeout(()=>{
+  if(id==="map"){initMainMap();if(mainMap)mainMap.invalidateSize()}
+  if(id==="record"){initRecordMap();if(recordMap)recordMap.invalidateSize()}
+  if(id==="home")renderHome();
+  if(id==="tasks")renderTasks();
+  if(id==="activity")renderActivity();
+  if(id==="history")renderHistory();
+ },120);
+}
+function initMap(which){
+ if(!window.L){setMessage(which+"GpsMessage","No se pudo cargar el mapa. Revisa tu conexión.");return}
+ let isMain=which==="main";
+ let map=isMain?mainMap:recordMap;
+ if(map)return;
+ map=L.map(isMain?"mainMap":"recordMap",{zoomControl:true,preferCanvas:true}).setView([-33.45,-70.66],13);
+ let sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{attribution:"Tiles © Esri",maxZoom:19});
+ let street=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:19});
+ let places=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{attribution:"© Esri",maxZoom:19});
+ let roads=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",{attribution:"© Esri",maxZoom:19});
+ let layers={sat,street,places,roads};
+ (isMain?mainLayers=layers:recordLayers=layers);
+ sat.addTo(map);places.addTo(map);roads.addTo(map);
+ map.on("click",e=>handleMapClick(which,e.latlng));
+ if(isMain)mainMap=map;else recordMap=map;
+ renderSavedLayers(which);
+}
+function initMainMap(){initMap("main")}
+function initRecordMap(){initMap("record")}
+function changeBase(which){
+ let map=which==="main"?mainMap:recordMap;
+ let layers=which==="main"?mainLayers:recordLayers;
+ if(!map||!layers)return;
+ map.removeLayer(layers.sat);map.removeLayer(layers.street);
+ layers[document.getElementById(which==="main"?"mainBase":"recordBase").value].addTo(map);
+}
+function changeLabels(which){
+ let map=which==="main"?mainMap:recordMap;
+ let l=which==="main"?mainLayers:recordLayers;
+ if(!map||!l)return;
+ ["places","roads"].forEach(k=>{if(map.hasLayer(l[k]))map.removeLayer(l[k])});
+ let v=document.getElementById(which==="main"?"mainLabels":"recordLabels").value;
+ if(v==="both"||v==="places")l.places.addTo(map);
+ if(v==="both"||v==="roads")l.roads.addTo(map);
+}
+function setMessage(id,text){let el=document.getElementById(id);if(el)el.textContent=text}
+function locateUser(which){
+ let id=which==="main"?"mainGpsMessage":"recordGpsMessage";
+ setMessage(id,"📡 Buscando tu ubicación GPS...");
+ if(!navigator.geolocation){setMessage(id,"Este navegador no permite usar GPS.");return}
+ if(!window.isSecureContext){setMessage(id,"Abre AgroGPS desde su dirección HTTPS de GitHub Pages.");return}
+ if(which==="main")initMainMap();else initRecordMap();
+ let map=which==="main"?mainMap:recordMap;
+ if(!map){setMessage(id,"El mapa todavía no está disponible. Comprueba internet.");return}
+ navigator.geolocation.getCurrentPosition(pos=>{
+  let lat=pos.coords.latitude,lng=pos.coords.longitude;
+  map.setView([lat,lng],18);
+  if(userMarkers[which])map.removeLayer(userMarkers[which]);
+  userMarkers[which]=L.marker([lat,lng]).addTo(map).bindPopup("Tu ubicación").openPopup();
+  setMessage(id,"Ubicación encontrada. Precisión aproximada: "+Math.round(pos.coords.accuracy)+" metros.");
+ },err=>{
+  let msg=err.code===1?"Permiso de ubicación denegado. Activa el permiso para el sitio en el navegador.":
+  err.code===2?"No se pudo determinar tu ubicación. Comprueba el GPS del teléfono.":
+  "Se agotó el tiempo de búsqueda. Intenta nuevamente al aire libre.";
+  setMessage(id,msg);
+ },{enableHighAccuracy:true,maximumAge:0,timeout:45000});
+}
+
+function setTool(tool){
+ mainTool=tool;
+ document.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("selected",b.dataset.tool===tool));
+ setMessage("drawMessage","Herramienta seleccionada: "+toolName(tool)+". Marca sobre el mapa.");
+}
+function setRecordTool(tool){
+ recordTool=tool;
+ document.querySelectorAll("[data-record-tool]").forEach(b=>b.classList.toggle("selected",b.dataset.recordTool===tool));
+}
+function toolName(t){
+ return ({polygon:"Sector completo",border:"Bordes de sectores",road:"Bordes de caminos",channel:"Canales y sequías",point:"Punto de referencia"})[t]||t;
+}
+function handleMapClick(which,latlng){
+ let tool=which==="main"?mainTool:recordTool;
+ let arr=which==="main"?mainDrawing:recordDrawing;
+ if(tool==="point"){arr.push([latlng.lat,latlng.lng]);}
+ else{arr.push([latlng.lat,latlng.lng]);}
+ renderDrawing(which);
+ setMessage(which==="main"?"drawMessage":"recordGpsMessage","Puntos marcados: "+arr.length+".");
+}
+function renderDrawing(which){
+ let map=which==="main"?mainMap:recordMap;
+ let arr=which==="main"?mainDrawing:recordDrawing;
+ let tool=which==="main"?mainTool:recordTool;
+ if(!map)return;
+ let layer=which==="main"?mainDrawLayer:recordDrawLayer;
+ if(layer)map.removeLayer(layer);
+ layer=L.layerGroup().addTo(map);
+ let color=document.getElementById(which==="main"?"drawColor":"recordColor").value;
+ if(tool==="point"){
+  arr.forEach(p=>L.circleMarker(p,{radius:7,color,fillColor:color,fillOpacity:.8}).addTo(layer));
+ }else if(arr.length){
+  arr.forEach(p=>L.circleMarker(p,{radius:4,color,fillColor:color,fillOpacity:1}).addTo(layer));
+  if(arr.length>1){
+   if(tool==="polygon"&&arr.length>=3)L.polygon(arr,{color,fillColor:color,fillOpacity:.2}).addTo(layer);
+   else L.polyline(arr,{color,weight:4}).addTo(layer);
+  }
+ }
+ if(which==="main")mainDrawLayer=layer;else recordDrawLayer=layer;
+}
+function geometryFrom(arr,tool,color){
+ if(!arr.length)return null;
+ if(tool==="point")return {type:"Point",coordinates:[arr[0][1],arr[0][0]],color};
+ if(tool==="polygon"&&arr.length>=3){
+  let ring=arr.map(p=>[p[1],p[0]]);
+  ring.push(ring[0]);
+  return {type:"Polygon",coordinates:[ring],color};
+ }
+ if(arr.length>=2)return {type:"LineString",coordinates:arr.map(p=>[p[1],p[0]]),color};
+ return {type:"Point",coordinates:[arr[0][1],arr[0][0]],color};
+}
+function finishDrawing(){
+ if(!mainDrawing.length){setMessage("drawMessage","Primero marca puntos en el mapa.");return}
+ let geom=geometryFrom(mainDrawing,mainTool,document.getElementById("drawColor").value);
+ let sector=prompt("Nombre del sector o lugar:");
+ if(!sector)return;
+ let type=toolName(mainTool);
+ let id=Date.now();
+ records.push({id,sector,type,litres:0,date:today(),status:"Pendiente",notes:"Marcado desde el mapa",geometry:geom});
+ if(persist()){mainDrawing=[];renderDrawing("main");renderSavedLayers("main");setMessage("drawMessage","Marcado guardado como tarea pendiente.");refreshAll()}
+}
+function undoDrawing(){mainDrawing.pop();renderDrawing("main")}
+function clearDrawing(){mainDrawing=[];renderDrawing("main");setMessage("drawMessage","Dibujo cancelado.")}
+function finishRecordDrawing(){
+ if(!recordDrawing.length){setMessage("recordGpsMessage","Marca primero en el mapa.");return}
+ setMessage("recordGpsMessage","Marcado preparado para guardar con el registro.");
+}
+function undoRecordDrawing(){recordDrawing.pop();renderDrawing("record")}
+function clearRecordDrawing(){recordDrawing=[];renderDrawing("record")}
+
+function startGPS(){
+ if(!navigator.geolocation){setMessage("trackingMessage","GPS no disponible en este navegador.");return}
+ if(!window.isSecureContext){setMessage("trackingMessage","Necesitas abrir AgroGPS mediante HTTPS.");return}
+ if(gpsActive)return;
+ gpsPoints=[];gpsActive=true;gpsPaused=false;
+ updateGPSButtons();
+ setMessage("trackingMessage","Buscando señal GPS...");
+ gpsWatch=navigator.geolocation.watchPosition(pos=>{
+  if(!gpsActive||gpsPaused)return;
+  let p=[pos.coords.latitude,pos.coords.longitude];
+  let last=gpsPoints[gpsPoints.length-1];
+  if(!last||L.latLng(last).distanceTo(L.latLng(p))>2)gpsPoints.push(p);
+  initRecordMap();
+  if(recordMap){
+   recordMap.setView(p,17);
+   renderGPSLine();
+  }
+  setMessage("trackingMessage","GPS activo · "+gpsPoints.length+" puntos registrados · precisión "+Math.round(pos.coords.accuracy)+" m.");
+ },err=>{
+  setMessage("trackingMessage",err.code===1?"Permiso GPS denegado. Revisa los permisos del navegador.":"Esperando señal GPS. Comprueba la ubicación del teléfono.");
+ },{enableHighAccuracy:true,maximumAge:1000,timeout:30000});
+}
+function renderGPSLine(){
+ if(!recordMap||!gpsPoints.length)return;
+ if(gpsAccuracy)recordMap.removeLayer(gpsAccuracy);
+ gpsAccuracy=L.polyline(gpsPoints,{color:"#ffe15b",weight:5}).addTo(recordMap);
+}
+function pauseGPS(){
+ if(!gpsActive)return;
+ gpsPaused=true;updateGPSButtons();setMessage("trackingMessage","GPS pausado. El recorrido se conserva.");
+}
+function resumeGPS(){
+ if(!gpsActive)return;
+ gpsPaused=false;updateGPSButtons();setMessage("trackingMessage","GPS activo nuevamente.");
+}
+function stopGPS(){
+ gpsActive=false;gpsPaused=false;
+ if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);
+ gpsWatch=null;updateGPSButtons();
+ setMessage("trackingMessage","Recorrido finalizado. Puntos registrados: "+gpsPoints.length+".");
+}
+function updateGPSButtons(){
+ document.getElementById("gpsStart").disabled=gpsActive;
+ document.getElementById("gpsPause").disabled=!gpsActive||gpsPaused;
+ document.getElementById("gpsResume").disabled=!gpsActive||!gpsPaused;
+ document.getElementById("gpsStop").disabled=!gpsActive;
+}
+function useMainDrawing(){
+ if(!mainDrawing.length){alert("No hay un dibujo guardado en el mapa principal.");return}
+ recordDrawing=mainDrawing.map(p=>[p[0],p[1]]);
+ recordTool=mainTool;
+ document.getElementById("recordColor").value=document.getElementById("drawColor").value;
+ renderDrawing("record");
+ setMessage("recordGpsMessage","Dibujo copiado al registro.");
+}
+
+function saveRecord(){
+ let sector=document.getElementById("sector").value.trim();
+ let litres=Number(document.getElementById("litres").value);
+ if(!sector){alert("Escribe el sector o lugar aplicado.");return}
+ if(!Number.isFinite(litres)||litres<0){alert("Ingresa una cantidad válida de litros.");return}
+ if(gpsActive)stopGPS();
+ let type=document.getElementById("workType").value;
+ let status=document.getElementById("workStatus").value;
+ let geometry=null;
+ if(gpsPoints.length>=2)geometry={type:"LineString",coordinates:gpsPoints.map(p=>[p[1],p[0]]),color:"#ffe15b"};
+ else if(recordDrawing.length)geometry=geometryFrom(recordDrawing,recordTool,document.getElementById("recordColor").value);
+ let rec={
+  id:Date.now(),sector,type,litres,
+  date:document.getElementById("date").value||today(),
+  status,notes:document.getElementById("notes").value.trim(),
+  geometry
+ };
+ records.push(rec);
+ if(!persist())return;
+ gpsPoints=[];recordDrawing=[];
+ if(recordMap&&gpsAccuracy){recordMap.removeLayer(gpsAccuracy);gpsAccuracy=null}
+ renderDrawing("record");
+ document.getElementById("sector").value="";
+ document.getElementById("litres").value="";
+ document.getElementById("notes").value="";
+ document.getElementById("saveMessage").textContent="✓ Registro guardado correctamente.";
+ refreshAll();
+}
+
+function renderSavedLayers(which){
+ let map=which==="main"?mainMap:recordMap;
+ if(!map)return;
+ let group=which==="main"?mainSavedLayers:recordSavedLayers;
+ if(group)map.removeLayer(group);
+ group=L.layerGroup().addTo(map);
+ records.forEach(r=>{
+  if(!r.geometry)return;
+  try{
+   let layer=L.geoJSON(r.geometry,{
+    style:{color:r.geometry.color||"#8be34d",weight:4,fillOpacity:.15},
+    pointToLayer:(f,latlng)=>L.circleMarker(latlng,{radius:7,color:r.geometry.color||"#8be34d"})
+   }).bindPopup("<b>"+escapeHTML(r.sector)+"</b><br>"+escapeHTML(r.type)+"<br>"+r.status);
+   layer.addTo(group);
+  }catch(e){}
+ });
+ if(which==="main")mainSavedLayers=group;else recordSavedLayers=group;
+}
+function fitAll(){
+ initMainMap();
+ let pts=[];
+ records.forEach(r=>{
+  if(!r.geometry)return;
+  try{let l=L.geoJSON(r.geometry);let b=l.getBounds();if(b.isValid())pts.push(b)}catch(e){}
+ });
+ if(!pts.length){alert("Todavía no hay marcados guardados.");return}
+ let bounds=pts[0];pts.slice(1).forEach(b=>bounds.extend(b));
+ mainMap.fitBounds(bounds.pad(.15));
+}
+
+function taskKey(r){return r.sector.trim().toLowerCase()+"|"+r.type}
+function getTasks(){
+ let groups={};
+ records.forEach(r=>{
+  let k=taskKey(r);
+  if(!groups[k])groups[k]={sector:r.sector,type:r.type,records:[],status:r.status};
+  groups[k].records.push(r);
+  groups[k].status=r.status;
+ });
+ return Object.values(groups);
+}
+function renderTasks(){
+ let el=document.getElementById("taskList");
+ let tasks=getTasks().filter(t=>t.status!=="Terminado");
+ if(!tasks.length){el.innerHTML='<div class="empty">🎉 No tienes trabajos pendientes.</div>';return}
+ el.innerHTML=tasks.map(t=>{
+  let litres=t.records.reduce((s,r)=>s+(Number(r.litres)||0),0);
+  return `<div class="item"><strong>${escapeHTML(t.sector)}</strong>
+  <span class="tag pending">Pendiente</span><span class="tag">${escapeHTML(t.type)}</span>
+  <div class="muted">Litros registrados: ${litres}</div>
+  <button class="btn small" style="margin-top:8px" onclick="newTaskRecord('${encodeURIComponent(t.sector)}','${encodeURIComponent(t.type)}')">Registrar avance</button>
+  <button class="btn secondary small" style="margin-top:8px" onclick="completeTask('${encodeURIComponent(t.sector)}','${encodeURIComponent(t.type)}')">Marcar terminado</button></div>`;
+ }).join("");
+}
+function newTaskRecord(s,t){
+ document.getElementById("sector").value=decodeURIComponent(s);
+ document.getElementById("workType").value=decodeURIComponent(t);
+ document.getElementById("workStatus").value="Pendiente";
+ showPage("record");
+}
+function completeTask(s,t){
+ s=decodeURIComponent(s);t=decodeURIComponent(t);
+ let matches=records.filter(r=>r.sector.trim().toLowerCase()===s.trim().toLowerCase()&&r.type===t);
+ if(!matches.length)return;
+ let last=matches[matches.length-1];
+ last.status="Terminado";
+ if(persist())refreshAll();
+}
+
+function renderHome(){
+ document.getElementById("totalRecords").textContent=records.length;
+ document.getElementById("totalPending").textContent=getTasks().filter(t=>t.status!=="Terminado").length;
+ document.getElementById("totalLitres").textContent=records.reduce((s,r)=>s+(Number(r.litres)||0),0).toLocaleString("es-CL");
+ document.getElementById("totalSectors").textContent=new Set(records.map(r=>r.sector.toLowerCase())).size;
+ let recent=records.slice().sort((a,b)=>b.id-a.id).slice(0,3);
+ document.getElementById("homeRecent").innerHTML=recent.length?recent.map(r=>`<div class="item"><strong>${escapeHTML(r.sector)}</strong><span class="tag">${escapeHTML(r.type)}</span><span class="tag">${r.litres} litros</span><div class="muted">${r.date} · ${r.status}</div></div>`).join(""):'<div class="empty">Todavía no hay registros.</div>';
+}
+function renderActivity(){
+ let period=document.getElementById("activityPeriod").value;
+ let now=new Date();let filtered=records.filter(r=>{
+  let d=new Date(r.date+"T12:00:00");
+  if(period==="day")return r.date===today();
+  if(period==="month")return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();
+  let start=new Date(now);let day=(now.getDay()+6)%7;start.setDate(now.getDate()-day);start.setHours(0,0,0,0);
+  return d>=start&&d<=now;
+ });
+ document.getElementById("activityCount").textContent=filtered.length;
+ document.getElementById("activityLitres").textContent=filtered.reduce((s,r)=>s+(Number(r.litres)||0),0);
+ document.getElementById("activityList").innerHTML=filtered.length?filtered.slice().reverse().map(r=>`<div class="item"><strong>${escapeHTML(r.sector)}</strong><span class="tag">${escapeHTML(r.type)}</span><span class="tag">${r.litres} litros</span><div class="muted">${r.date} · ${r.status}</div></div>`).join(""):'<div class="empty">No hay actividad en este período.</div>';
+}
+function renderHistory(){
+ let q=document.getElementById("historySearch").value.toLowerCase();
+ let f=document.getElementById("historyFilter").value;
+ let arr=records.filter(r=>(f==="Todos"||r.status===f)&&(`${r.sector} ${r.type} ${r.notes}`).toLowerCase().includes(q)).slice().reverse();
+ document.getElementById("historyList").innerHTML=arr.length?arr.map(r=>`
+ <div class="item">
+ <strong>${escapeHTML(r.sector)}</strong>
+ <span class="tag">${escapeHTML(r.type)}</span>
+ <span class="tag ${r.status==="Terminado"?"done":"pending"}">${r.status}</span>
+ <div class="muted">${r.date} · ${r.litres} litros</div>
+ ${r.notes?`<p>${escapeHTML(r.notes)}</p>`:""}
+ <div class="actions">
+ <button class="btn secondary small" onclick="editRecord(${r.id})">Editar</button>
+ <button class="btn secondary small" onclick="showRecordOnMap(${r.id})">Ver mapa</button>
+ <button class="btn danger small" onclick="deleteRecord(${r.id})">Eliminar</button>
+ </div></div>`).join(""):'<div class="empty">No se encontraron registros.</div>';
+}
+function editRecord(id){
+ let r=records.find(x=>x.id===id);if(!r)return;
+ let litres=prompt("Litros aplicados:",r.litres);if(litres===null)return;
+ let status=prompt("Estado: Pendiente o Terminado",r.status);if(status===null)return;
+ let n=Number(litres);if(!Number.isFinite(n)||n<0){alert("Cantidad inválida.");return}
+ if(!["Pendiente","Terminado"].includes(status)){alert("Estado no válido.");return}
+ r.litres=n;r.status=status;
+ if(persist())refreshAll();
+}
+function deleteRecord(id){
+ if(!confirm("¿Eliminar este registro definitivamente?"))return;
+ records=records.filter(r=>r.id!==id);
+ if(persist())refreshAll();
+}
+function showRecordOnMap(id){
+ let r=records.find(x=>x.id===id);if(!r||!r.geometry){alert("Este registro no tiene un marcado de mapa.");return}
+ showPage("map");
+ setTimeout(()=>{
+  initMainMap();
+  let l=L.geoJSON(r.geometry);
+  if(l.getBounds().isValid())mainMap.fitBounds(l.getBounds().pad(.3));else mainMap.setView(l.getBounds().getCenter(),17);
+ },300);
+}
+function escapeHTML(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function exportCSV(){
+ let rows=[["Fecha","Sector","Tipo","Litros","Estado","Observaciones"]];
+ records.forEach(r=>rows.push([r.date,r.sector,r.type,r.litres,r.status,r.notes||""]));
+ let csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(";")).join("\n");
+ downloadFile("agrogps_historial.csv",csv,"text/csv;charset=utf-8");
+}
+function backupData(){
+ downloadFile("agrogps_respaldo.json",JSON.stringify({version:3,records},null,2),"application/json");
+}
+function restoreData(event){
+ let file=event.target.files[0];if(!file)return;
+ let reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   let data=JSON.parse(reader.result);
+   let arr=Array.isArray(data)?data:data.records;
+   if(!Array.isArray(arr))throw new Error();
+   if(!confirm("La restauración reemplazará los registros actuales. ¿Continuar?"))return;
+   records=arr;
+   if(persist()){alert("Respaldo restaurado.");refreshAll()}
+  }catch(e){alert("El archivo no parece ser un respaldo válido de AgroGPS.")}
+ };
+ reader.readAsText(file);
+ event.target.value="";
+}
+function downloadFile(name,content,type){
+ let blob=new Blob([content],{type});
+ let url=URL.createObjectURL(blob);
+ let a=document.createElement("a");a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function refreshAll(){
+ renderHome();renderTasks();renderActivity();renderHistory();
+ renderSavedLayers("main");renderSavedLayers("record");
+}
+window.addEventListener("online",()=>document.getElementById("connection").textContent="● Con internet");
+window.addEventListener("offline",()=>document.getElementById("connection").textContent="● Sin internet");
+document.getElementById("connection").textContent=navigator.onLine?"● Con internet":"● Sin internet";
+
+renderHome();renderTasks();renderActivity();renderHistory();
+</script>
+</body>
+</html>
