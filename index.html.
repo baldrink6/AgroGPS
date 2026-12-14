@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#101914">
+<title>AgroGPS</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+:root{
+  --bg:#101914;
+  --panel:#19251e;
+  --panel2:#223128;
+  --green:#9be52d;
+  --green2:#70b91d;
+  --text:#f2f6ef;
+  --muted:#a4b1a6;
+  --red:#f15b4a;
+  --border:#34443a;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:Arial,Helvetica,sans-serif;
+  padding-bottom:78px;
+}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+header{
+  padding:15px 16px;display:flex;align-items:center;
+  justify-content:space-between;background:#152019;
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:500;
+}
+.logo{font-size:21px;font-weight:900;letter-spacing:1px}
+.logo span{color:var(--green)}
+.header-status{font-size:11px;color:var(--green)}
+.page{display:none;padding:15px;max-width:900px;margin:auto}
+.page.active{display:block}
+h1{font-size:23px;margin:5px 0 8px}
+h2{font-size:18px;margin:8px 0 12px}
+h3{font-size:15px;margin:0 0 8px}
+.subtitle{font-size:13px;color:var(--muted);line-height:1.5}
+.card{
+  background:var(--panel);border:1px solid var(--border);
+  border-radius:16px;padding:15px;margin:12px 0;
+}
+.hero{
+  min-height:235px;border-radius:20px;overflow:hidden;
+  position:relative;background:
+  linear-gradient(0deg,rgba(5,15,8,.94),rgba(5,15,8,.12)),
+  url("portada.png") center/cover no-repeat,
+  linear-gradient(135deg,#304c2a,#17251b);
+  display:flex;align-items:flex-end;padding:20px;
+}
+.hero h1{font-size:28px;margin:0}
+.hero p{font-size:13px;color:#e0e9dc;margin:7px 0 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{
+  background:var(--panel2);border-radius:13px;padding:14px;
+  border:1px solid var(--border);
+}
+.stat strong{display:block;font-size:23px;color:var(--green)}
+.stat small{font-size:11px;color:var(--muted)}
+.btn{
+  border:0;border-radius:11px;padding:12px 14px;
+  background:var(--green);color:#15200f;font-weight:800;
+}
+.btn.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--border)}
+.btn.danger{background:#662b27;color:#fff}
+.btn.small{padding:8px 10px;font-size:12px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+input,select,textarea{
+  width:100%;padding:12px;border-radius:10px;
+  border:1px solid var(--border);background:#101a14;
+  color:var(--text);outline:none;
+}
+textarea{min-height:75px;resize:vertical}
+#map{
+  width:100%;height:390px;border-radius:14px;
+  border:1px solid var(--border);z-index:1;
+}
+.map-tools{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.map-tools button{font-size:12px;min-height:43px}
+.tool-active{background:var(--green)!important;color:#14200d!important}
+.hint{
+  background:#26372a;color:#d8e7d2;border-radius:10px;
+  padding:11px;font-size:12px;line-height:1.5;margin:10px 0;
+}
+.record{
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:12px;padding:12px;margin:9px 0;
+}
+.record-top{display:flex;justify-content:space-between;gap:8px}
+.record small{color:var(--muted)}
+.tag{
+  display:inline-block;background:#344a32;color:#c7f28e;
+  border-radius:20px;padding:4px 8px;font-size:10px;
+}
+.empty{text-align:center;color:var(--muted);padding:25px 10px;font-size:13px}
+nav{
+  position:fixed;bottom:0;left:0;right:0;z-index:1000;
+  background:#17221b;border-top:1px solid var(--border);
+  display:flex;justify-content:space-around;padding:8px 2px;
+  padding-bottom:max(8px,env(safe-area-inset-bottom));
+}
+nav button{
+  background:none;border:0;color:var(--muted);
+  font-size:10px;display:flex;flex-direction:column;
+  align-items:center;gap:4px;flex:1;padding:5px 0;
+}
+nav button span{font-size:19px}
+nav button.active{color:var(--green);font-weight:bold}
+.hidden{display:none!important}
+.leaflet-control-attribution{font-size:8px!important}
+@media(min-width:650px){
+  .grid{grid-template-columns:repeat(4,1fr)}
+  .map-tools{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">AGRO<span>GPS</span></div>
+  <div class="header-status">● SISTEMA DE REGISTRO</div>
+</header>
+
+<!-- INICIO -->
+<section id="inicio" class="page active">
+  <div class="hero">
+    <div>
+      <h1>AgroGPS</h1>
+      <p>Control inteligente de aplicaciones agrícolas.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Panel de trabajo</h2>
+    <div class="grid">
+      <div class="stat"><strong id="homeTotal">0</strong><small>Registros</small></div>
+      <div class="stat"><strong id="homeLiters">0</strong><small>Litros registrados</small></div>
+      <div class="stat"><strong id="homePending">0</strong><small>Pendientes</small></div>
+      <div class="stat"><strong id="homeDone">0</strong><small>Terminados</small></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Accesos rápidos</h2>
+    <div class="actions">
+      <button class="btn" onclick="showPage('mapa')">🗺️ Abrir mapa GPS</button>
+      <button class="btn secondary" onclick="showPage('registro')">＋ Nuevo registro</button>
+      <button class="btn secondary" onclick="showPage('tareas')">📋 Ver pendientes</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Última actividad</h3>
+    <div id="homeRecent" class="empty">Todavía no hay registros.</div>
+  </div>
+</section>
+
+<!-- MAPA -->
+<section id="mapa" class="page">
+  <h1>Mapa GPS</h1>
+  <p class="subtitle">Marca manualmente tus sectores o utiliza el GPS para registrar un recorrido.</p>
+
+  <div class="card">
+    <div class="actions">
+      <button class="btn secondary small" onclick="changeLayer('sat')">🛰️ Satélite</button>
+      <button class="btn secondary small" onclick="changeLayer('street')">🗺️ Gráfico</button>
+      <button class="btn secondary small" onclick="locateMe()">📍 Mi ubicación</button>
+    </div>
+    <div style="margin-top:12px" id="map"></div>
+    <div class="hint" id="mapHint">Selecciona una herramienta debajo del mapa para comenzar a marcar.</div>
+  </div>
+
+  <div class="card">
+    <h2>Herramientas de marcado manual</h2>
+    <p class="subtitle">Elige qué deseas dibujar. Toca el mapa para agregar puntos. Al terminar, pulsa «Finalizar dibujo».</p>
+    <div class="map-tools">
+      <button class="btn secondary" onclick="setDraw('point',this)">📍 Marcar punto</button>
+      <button class="btn secondary" onclick="setDraw('sector',this)">🟩 Sector completo</button>
+      <button class="btn secondary" onclick="setDraw('border',this)">〰️ Borde de sector</button>
+      <button class="btn secondary" onclick="setDraw('road',this)">🛣️ Borde de camino</button>
+      <button class="btn secondary" onclick="setDraw('canal',this)">💧 Canal / sequía</button>
+      <button class="btn secondary" onclick="undoPoint()">↩️ Deshacer punto</button>
+    </div>
+    <div class="actions">
+      <button class="btn" onclick="finishDrawing()">✓ Finalizar dibujo</button>
+      <button class="btn danger" onclick="cancelDrawing()">✕ Cancelar</button>
+    </div>
+    <div class="hint">
+      <b>Cómo utilizar:</b><br>
+      1. Selecciona el tipo de marca.<br>
+      2. Toca sobre el mapa para colocar puntos.<br>
+      3. Para sectores completos, marca al menos 3 puntos.<br>
+      4. Para bordes, caminos y canales, marca al menos 2 puntos.<br>
+      5. Pulsa Finalizar dibujo para guardar la marca.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>GPS automático</h2>
+    <p class="subtitle">Registra tu recorrido mientras trabajas. Mantén la aplicación abierta y permite el acceso a tu ubicación.</p>
+    <div class="actions">
+      <button class="btn" id="gpsStart" onclick="startGPS()">▶ Iniciar GPS</button>
+      <button class="btn secondary" id="gpsPause" onclick="pauseGPS()" disabled>Ⅱ Pausar</button>
+      <button class="btn secondary" id="gpsResume" onclick="resumeGPS()" disabled>▶ Continuar</button>
+      <button class="btn danger" id="gpsStop" onclick="stopGPS()" disabled>■ Finalizar</button>
+    </div>
+    <p class="subtitle" id="gpsStatus">GPS detenido.</p>
+    <p class="subtitle" id="gpsDistance">Distancia: 0 m</p>
+  </div>
+
+  <div class="card">
+    <h2>Marcas guardadas en el mapa</h2>
+    <div id="mapMarks" class="empty">Todavía no hay marcas guardadas.</div>
+  </div>
+</section>
+
+<!-- TAREAS -->
+<section id="tareas" class="page">
+  <h1>Tareas pendientes</h1>
+  <p class="subtitle">Sectores y trabajos que todavía necesitan atención.</p>
+  <div class="card">
+    <div id="tasksList" class="empty">No hay tareas pendientes.</div>
+  </div>
+</section>
+
+<!-- REGISTRO -->
+<section id="registro" class="page">
+  <h1>Registro de aplicación</h1>
+  <p class="subtitle">Guarda los datos de cada trabajo realizado.</p>
+  <div class="card">
+    <input type="hidden" id="editId">
+
+    <label>Lugar o sector aplicado</label>
+    <input id="place" placeholder="Ej. Sector norte, potrero 1">
+
+    <label>Tipo de trabajo</label>
+    <select id="workType">
+      <option>Aplicación de sector</option>
+      <option>Borde de sector</option>
+      <option>Borde de camino</option>
+      <option>Canal o sequía</option>
+      <option>Otro trabajo</option>
+    </select>
+
+    <label>Litros aplicados</label>
+    <input id="liters" type="number" min="0" step="0.1" placeholder="Ej. 120">
+
+    <label>Estado del trabajo</label>
+    <select id="status">
+      <option value="Pendiente">Pendiente</option>
+      <option value="Terminado">Terminado</option>
+    </select>
+
+    <label>Fecha</label>
+    <input id="date" type="date">
+
+    <label>Observaciones</label>
+    <textarea id="notes" placeholder="Detalles adicionales (opcional)"></textarea>
+
+    <div class="hint" id="geometryInfo">No hay una marca del mapa asociada. Puedes guardar el registro igualmente.</div>
+
+    <div class="actions">
+      <button class="btn" onclick="saveRecord()">💾 Guardar registro</button>
+      <button class="btn secondary" onclick="clearForm()">Limpiar</button>
+      <button class="btn secondary" onclick="useLastDrawing()">Usar última marca del mapa</button>
+    </div>
+  </div>
+</section>
+
+<!-- ACTIVIDAD -->
+<section id="actividad" class="page">
+  <h1>Actividad</h1>
+  <p class="subtitle">Resumen de los trabajos y litros registrados.</p>
+  <div class="actions">
+    <button class="btn secondary small" onclick="renderActivity('day')">Día</button>
+    <button class="btn secondary small" onclick="renderActivity('week')">Semana</button>
+    <button class="btn secondary small" onclick="renderActivity('month')">Mes</button>
+  </div>
+  <div class="card">
+    <div class="grid">
+      <div class="stat"><strong id="activityCount">0</strong><small>Trabajos</small></div>
+      <div class="stat"><strong id="activityLiters">0</strong><small>Litros</small></div>
+    </div>
+    <div id="activityList" class="empty">Sin actividad registrada.</div>
+  </div>
+</section>
+
+<!-- HISTORIAL -->
+<section id="historial" class="page">
+  <h1>Historial</h1>
+  <p class="subtitle">Consulta y administra tus registros guardados.</p>
+  <div class="card">
+    <label>Buscar por lugar o sector</label>
+    <input id="searchHistory" placeholder="Escribe el nombre..." oninput="renderHistory()">
+    <label>Filtrar por estado</label>
+    <select id="filterStatus" onchange="renderHistory()">
+      <option value="">Todos</option>
+      <option value="Terminado">Terminados</option>
+      <option value="Pendiente">Pendientes</option>
+    </select>
+    <div id="historyList" class="empty">Todavía no hay registros.</div>
+  </div>
+
+  <div class="card">
+    <h2>Respaldo de información</h2>
+    <p class="subtitle">Guarda una copia de tus registros o restaura una copia anterior.</p>
+    <div class="actions">
+      <button class="btn secondary" onclick="exportCSV()">📄 Exportar CSV</button>
+      <button class="btn secondary" onclick="backupJSON()">💾 Copia de seguridad</button>
+      <button class="btn secondary" onclick="document.getElementById('restoreFile').click()">📂 Restaurar copia</button>
+      <input id="restoreFile" type="file" accept=".json,application/json" class="hidden" onchange="restoreJSON(event)">
+    </div>
+  </div>
+</section>
+
+<nav>
+  <button class="active" data-page="inicio" onclick="showPage('inicio')"><span>⌂</span>Inicio</button>
+  <button data-page="mapa" onclick="showPage('mapa')"><span>🗺️</span>Mapa</button>
+  <button data-page="tareas" onclick="showPage('tareas')"><span>☷</span>Tareas</button>
+  <button data-page="registro" onclick="showPage('registro')"><span>＋</span>Registro</button>
+  <button data-page="actividad" onclick="showPage('actividad')"><span>▥</span>Actividad</button>
+  <button data-page="historial" onclick="showPage('historial')"><span>◷</span>Historial</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+const STORAGE_KEY='agrogps_data_v3';
+
+let records=[];
+let marks=[];
+let map=null;
+let baseLayers={};
+let currentLayer=null;
+let drawMode=null;
+let drawPoints=[];
+let drawLine=null;
+let drawMarkers=[];
+let lastDrawing=null;
+let gpsWatch=null;
+let gpsActive=false;
+let gpsPaused=false;
+let gpsPoints=[];
+let gpsLine=null;
+let gpsDistanceMeters=0;
+let gpsLastPosition=null;
+let currentActivity='day';
+
+function loadData(){
+  try{
+    const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');
+    records=Array.isArray(data.records)?data.records:[];
+    marks=Array.isArray(data.marks)?data.marks:[];
+  }catch(e){
+    records=[];marks=[];
+  }
+}
+function saveData(){
+  localStorage.setItem(STORAGE_KEY,JSON.stringify({records,marks}));
+}
+function uid(){
+  return Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+}
+function today(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function esc(value){
+  return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+  if(id==='mapa'){
+    setTimeout(()=>{
+      initMap();
+      if(map)map.invalidateSize();
+      renderMarks();
+    },150);
+  }
+  if(id==='inicio')renderHome();
+  if(id==='tareas')renderTasks();
+  if(id==='historial')renderHistory();
+  if(id==='actividad')renderActivity(currentActivity);
+}
+function initMap(){
+  if(map)return;
+  if(!window.L){
+    document.getElementById('mapHint').textContent='No se pudo cargar el mapa. Revisa tu conexión a internet.';
+    return;
+  }
+  map=L.map('map').setView([-33.45,-70.66],14);
+  baseLayers.sat=L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:19,attribution:'Tiles © Esri'}
+  );
+  baseLayers.street=L.tileLayer(
+    'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    {maxZoom:19,attribution:'© OpenStreetMap'}
+  );
+  currentLayer=baseLayers.sat;
+  currentLayer.addTo(map);
+
+  const labels=L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    {maxZoom:19,attribution:'Esri'}
+  );
+  labels.addTo(map);
+
+  map.on('click',onMapClick);
+  renderMarks();
+}
+function changeLayer(type){
+  initMap();
+  if(!map)return;
+  if(currentLayer)map.removeLayer(currentLayer);
+  currentLayer=baseLayers[type];
+  currentLayer.addTo(map);
+}
+function locateMe(){
+  initMap();
+  if(!navigator.geolocation){
+    alert('Este dispositivo no permite obtener ubicación GPS.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    map.setView([lat,lon],18);
+    L.circleMarker([lat,lon],{
+      radius:9,color:'#fff',weight:3,fillColor:'#28a9ff',fillOpacity:1
+    }).addTo(map).bindPopup('Tu ubicación actual').openPopup();
+  },err=>{
+    alert('No se pudo obtener tu ubicación. Activa el GPS y permite el acceso a la ubicación.');
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
+function setDraw(mode,button){
+  initMap();
+  if(!map)return;
+  cancelDrawing();
+  drawMode=mode;
+  document.querySelectorAll('.map-tools button').forEach(b=>b.classList.remove('tool-active'));
+  if(button)button.classList.add('tool-active');
+  const names={
+    point:'Marcado de punto: toca una vez el mapa.',
+    sector:'Sector completo: marca al menos 3 puntos y finaliza.',
+    border:'Borde de sector: marca los puntos del borde y finaliza.',
+    road:'Borde de camino: marca los puntos del camino y finaliza.',
+    canal:'Canal o sequía: marca los puntos del recorrido y finaliza.'
+  };
+  document.getElementById('mapHint').textContent=names[mode];
+}
+function onMapClick(e){
+  if(!drawMode)return;
+  const p=[e.latlng.lat,e.latlng.lng];
+  if(drawMode==='point'){
+    drawPoints=[p];
+    finishDrawing();
+    return;
+  }
+  drawPoints.push(p);
+  drawMarkers.push(L.circleMarker(p,{
+    radius:5,color:'#fff',weight:2,fillColor:'#9be52d',fillOpacity:1
+  }).addTo(map));
+  updateDrawingPreview();
+}
+function updateDrawingPreview(){
+  if(drawLine)map.removeLayer(drawLine);
+  if(drawPoints.length<2)return;
+  const isPolygon=drawMode==='sector';
+  drawLine=isPolygon
+    ?L.polygon(drawPoints,{color:'#9be52d',weight:3,fillOpacity:.18})
+    :L.polyline(drawPoints,{color:drawMode==='canal'?'#38bfff':'#9be52d',weight:4});
+  drawLine.addTo(map);
+}
+function undoPoint(){
+  if(!drawPoints.length)return;
+  drawPoints.pop();
+  const marker=drawMarkers.pop();
+  if(marker)map.removeLayer(marker);
+  if(drawLine){map.removeLayer(drawLine);drawLine=null;}
+  if(drawPoints.length>1)updateDrawingPreview();
+}
+function finishDrawing(){
+  if(!drawMode)return;
+  if(drawMode==='sector'&&drawPoints.length<3){
+    alert('Un sector completo necesita al menos 3 puntos.');
+    return;
+  }
+  if(['border','road','canal'].includes(drawMode)&&drawPoints.length<2){
+    alert('Esta marca necesita al menos 2 puntos.');
+    return;
+  }
+  const type=drawMode;
+  const coords=drawPoints.map(p=>[...p]);
+  const mark={id:uid(),type,coords,date:today()};
+  marks.push(mark);
+  lastDrawing=mark;
+  saveData();
+  clearTemporaryDrawing();
+  drawMode=null;
+  document.querySelectorAll('.map-tools button').forEach(b=>b.classList.remove('tool-active'));
+  document.getElementById('mapHint').textContent='Marca guardada correctamente. Puedes asociarla a un registro.';
+  renderMarks();
+  document.getElementById('geometryInfo').textContent='Hay una marca del mapa disponible para asociar.';
+  alert('Marca guardada correctamente.');
+}
+function clearTemporaryDrawing(){
+  drawMarkers.forEach(m=>map.removeLayer(m));
+  drawMarkers=[];
+  if(drawLine){map.removeLayer(drawLine);drawLine=null;}
+  drawPoints=[];
+}
+function cancelDrawing(){
+  if(map)clearTemporaryDrawing();
+  drawMode=null;
+  document.querySelectorAll('.map-tools button').forEach(b=>b.classList.remove('tool-active'));
+  const hint=document.getElementById('mapHint');
+  if(hint)hint.textContent='Dibujo cancelado. Selecciona otra herramienta cuando quieras.';
+}
+function styleFor(type){
+  return {
+    point:{color:'#fff',fillColor:'#ffcf45',radius:8,weight:3},
+    sector:{color:'#9be52d',weight:3,fillColor:'#9be52d',fillOpacity:.2},
+    border:{color:'#ffb52e',weight:4},
+    road:{color:'#e8e8e8',weight:5,dashArray:'7 5'},
+    canal:{color:'#38bfff',weight:4}
+  }[type];
+}
+function typeName(type){
+  return {
+    point:'Punto',sector:'Sector completo',border:'Borde de sector',
+    road:'Borde de camino',canal:'Canal o sequía'
+  }[type]||type;
+}
+function renderMarks(){
+  if(!map)return;
+  if(window.markLayer)map.removeLayer(window.markLayer);
+  window.markLayer=L.featureGroup().addTo(map);
+  marks.forEach(m=>{
+    const st=styleFor(m.type);
+    if(m.type==='point'){
+      L.circleMarker(m.coords[0],st).bindPopup('Punto marcado').addTo(window.markLayer);
+    }else if(m.type==='sector'){
+      L.polygon(m.coords,st).bindPopup('Sector completo').addTo(window.markLayer);
+    }else{
+      L.polyline(m.coords,st).bindPopup(typeName(m.type)).addTo(window.markLayer);
+    }
+  });
+  const box=document.getElementById('mapMarks');
+  if(!marks.length){
+    box.innerHTML='<div class="empty">Todavía no hay marcas guardadas.</div>';
+  }else{
+    box.innerHTML=marks.map(m=>`
+      <div class="record">
+        <div class="record-top"><b>${esc(typeName(m.type))}</b><small>${esc(m.date)}</small></div>
+        <div class="actions"><button class="btn secondary small" onclick="showMark('${m.id}')">Ver en mapa</button>
+        <button class="btn danger small" onclick="deleteMark('${m.id}')">Eliminar</button></div>
+      </div>`).join('');
+  }
+}
+function showMark(id){
+  const m=marks.find(x=>x.id===id);
+  if(!m||!map)return;
+  showPage('mapa');
+  setTimeout(()=>{
+    const bounds=L.latLngBounds(m.coords);
+    if(m.type==='point')map.setView(m.coords[0],18);
+    else map.fitBounds(bounds,{padding:[30,30]});
+  },250);
+}
+function deleteMark(id){
+  if(!confirm('¿Eliminar esta marca del mapa?'))return;
+  marks=marks.filter(m=>m.id!==id);
+  if(lastDrawing&&lastDrawing.id===id)lastDrawing=null;
+  saveData();renderMarks();
+}
+function useLastDrawing(){
+  if(!lastDrawing){
+    alert('Primero debes guardar una marca en el mapa.');
+    return;
+  }
+  document.getElementById('geometryInfo').textContent='Se asociará la marca: '+typeName(lastDrawing.type);
+}
+
+function startGPS(){
+  initMap();
+  if(!navigator.geolocation){
+    alert('GPS no disponible en este dispositivo.');
+    return;
+  }
+  if(!window.isSecureContext){
+    alert('El GPS necesita una conexión segura HTTPS. Abre AgroGPS desde GitHub Pages.');
+    return;
+  }
+  gpsPoints=[];gpsDistanceMeters=0;gpsLastPosition=null;
+  gpsActive=true;gpsPaused=false;
+  updateGPSButtons();
+  document.getElementById('gpsStatus').textContent='Buscando señal GPS...';
+  gpsWatch=navigator.geolocation.watchPosition(pos=>{
+    if(!gpsActive||gpsPaused)return;
+    const p=[pos.coords.latitude,pos.coords.longitude];
+    if(gpsLastPosition){
+      const d=mapDistance(gpsLastPosition,p);
+      if(d<100)gpsDistanceMeters+=d;
+    }
+    gpsLastPosition=p;
+    gpsPoints.push(p);
+    if(map){
+      if(gpsLine)map.removeLayer(gpsLine);
+      if(gpsPoints.length>1){
+        gpsLine=L.polyline(gpsPoints,{color:'#ff5549',weight:5}).addTo(map);
+      }
+      map.setView(p,17);
+    }
+    document.getElementById('gpsStatus').textContent='GPS activo · '+gpsPoints.length+' puntos registrados.';
+    document.getElementById('gpsDistance').textContent='Distancia: '+Math.round(gpsDistanceMeters)+' m';
+  },err=>{
+    document.getElementById('gpsStatus').textContent='No se pudo obtener señal GPS. Revisa los permisos.';
+  },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+}
+function mapDistance(a,b){
+  const R=6371000;
+  const rad=x=>x*Math.PI/180;
+  const dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]);
+  const x=Math.sin(dLat/2)**2+
+    Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;
+  return 2*R*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function pauseGPS(){
+  if(!gpsActive)return;
+  gpsPaused=true;
+  document.getElementById('gpsStatus').textContent='GPS pausado.';
+  updateGPSButtons();
+}
+function resumeGPS(){
+  if(!gpsActive)return;
+  gpsPaused=false;
+  gpsLastPosition=null;
+  document.getElementById('gpsStatus').textContent='GPS activo.';
+  updateGPSButtons();
+}
+function stopGPS(){
+  if(!gpsActive)return;
+  if(gpsWatch!==null)navigator.geolocation.clearWatch(gpsWatch);
+  gpsWatch=null;gpsActive=false;gpsPaused=false;
+  updateGPSButtons();
+  document.getElementById('gpsStatus').textContent='Recorrido finalizado.';
+  if(gpsPoints.length>=2){
+    lastDrawing={id:uid(),type:'border',coords:gpsPoints.map(p=>[...p]),date:today(),gps:true};
+    marks.push(lastDrawing);saveData();renderMarks();
+    document.getElementById('geometryInfo').textContent='Recorrido GPS disponible para asociar al siguiente registro.';
+    alert('Recorrido guardado en el mapa. Ahora puedes crear un registro y asociarlo.');
+  }else{
+    alert('El recorrido fue demasiado corto para guardarlo como línea.');
+  }
+}
+function updateGPSButtons(){
+  document.getElementById('gpsStart').disabled=gpsActive;
+  document.getElementById('gpsPause').disabled=!gpsActive||gpsPaused;
+  document.getElementById('gpsResume').disabled=!gpsActive||!gpsPaused;
+  document.getElementById('gpsStop').disabled=!gpsActive;
+}
+
+function saveRecord(){
+  const place=document.getElementById('place').value.trim();
+  const liters=Number(document.getElementById('liters').value);
+  const date=document.getElementById('date').value||today();
+  const status=document.getElementById('status').value;
+  const type=document.getElementById('workType').value;
+  const notes=document.getElementById('notes').value.trim();
+  const editId=document.getElementById('editId').value;
+  if(!place){
+    alert('Escribe el lugar o sector aplicado.');
+    return;
+  }
+  if(!Number.isFinite(liters)||liters<0){
+    alert('Ingresa una cantidad de litros válida.');
+    return;
+  }
+  const old=records.find(r=>r.id===editId);
+  const record={
+    id:editId||uid(),place,liters,date,status,type,notes,
+    markId:lastDrawing?lastDrawing.id:(old?old.markId:null),
+    updatedAt:new Date().toISOString()
+  };
+  if(editId){
+    records=records.map(r=>r.id===editId?record:r);
+  }else{
+    records.unshift(record);
+  }
+  saveData();clearForm();refreshAll();
+  alert('Registro guardado correctamente.');
+}
+function clearForm(){
+  ['editId','place','liters','notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('workType').selectedIndex=0;
+  document.getElementById('status').value='Pendiente';
+  document.getElementById('date').value=today();
+  document.getElementById('geometryInfo').textContent='No hay una marca del mapa asociada. Puedes guardar el registro igualmente.';
+}
+function editRecord(id){
+  const r=records.find(x=>x.id===id);
+  if(!r)return;
+  showPage('registro');
+  document.getElementById('editId').value=r.id;
+  document.getElementById('place').value=r.place;
+  document.getElementById('liters').value=r.liters;
+  document.getElementById('date').value=r.date;
+  document.getElementById('status').value=r.status;
+  document.getElementById('workType').value=r.type;
+  document.getElementById('notes').value=r.notes||'';
+  lastDrawing=marks.find(m=>m.id===r.markId)||null;
+  document.getElementById('geometryInfo').textContent=lastDrawing?'Este registro tiene una marca del mapa asociada.':'Este registro no tiene marca del mapa.';
+}
+function deleteRecord(id){
+  if(!confirm('¿Eliminar este registro definitivamente?'))return;
+  records=records.filter(r=>r.id!==id);
+  saveData();refreshAll();
+}
+function toggleRecord(id){
+  records=records.map(r=>r.id===id?{...r,status:r.status==='Terminado'?'Pendiente':'Terminado'}:r);
+  saveData();refreshAll();
+}
+function recordHTML(r){
+  return `<div class="record">
+    <div class="record-top"><b>${esc(r.place)}</b><span class="tag">${esc(r.status)}</span></div>
+    <p style="margin:8px 0 4px">${esc(r.type)}</p>
+    <small>${esc(r.date)} · ${Number(r.liters)||0} litros</small>
+    ${r.notes?`<p class="subtitle">${esc(r.notes)}</p>`:''}
+    <div class="actions">
+      <button class="btn secondary small" onclick="editRecord('${r.id}')">Editar</button>
+      <button class="btn secondary small" onclick="toggleRecord('${r.id}')">${r.status==='Terminado'?'Marcar pendiente':'Marcar terminado'}</button>
+      <button class="btn danger small" onclick="deleteRecord('${r.id}')">Eliminar</button>
+      ${r.markId?`<button class="btn secondary small" onclick="showMark('${r.markId}')">Ver mapa</button>`:''}
+    </div>
+  </div>`;
+}
+function renderHome(){
+  const total=records.length;
+  const liters=records.reduce((s,r)=>s+(Number(r.liters)||0),0);
+  document.getElementById('homeTotal').textContent=total;
+  document.getElementById('homeLiters').textContent=liters.toLocaleString('es-CL');
+  document.getElementById('homePending').textContent=records.filter(r=>r.status==='Pendiente').length;
+  document.getElementById('homeDone').textContent=records.filter(r=>r.status==='Terminado').length;
+  document.getElementById('homeRecent').innerHTML=records.length?recordHTML(records[0]):'<div class="empty">Todavía no hay registros.</div>';
+}
+function renderTasks(){
+  const pending=records.filter(r=>r.status==='Pendiente');
+  document.getElementById('tasksList').innerHTML=pending.length?
+    pending.map(recordHTML).join(''):'<div class="empty">¡No tienes trabajos pendientes! 🌱</div>';
+}
+function renderHistory(){
+  const q=(document.getElementById('searchHistory').value||'').toLowerCase();
+  const status=document.getElementById('filterStatus').value;
+  const list=records.filter(r=>(r.place+' '+r.type).toLowerCase().includes(q)&&(!status||r.status===status));
+  document.getElementById('historyList').innerHTML=list.length?list.map(recordHTML).join(''):'<div class="empty">No se encontraron registros.</div>';
+}
+function startOfWeek(d){
+  const x=new Date(d);x.setHours(0,0,0,0);
+  const day=(x.getDay()+6)%7;x.setDate(x.getDate()-day);
+  return x;
+}
+function renderActivity(period){
+  currentActivity=period;
+  const now=new Date();now.setHours(0,0,0,0);
+  const filtered=records.filter(r=>{
+    const d=new Date(r.date+'T00:00:00');
+    if(period==='day')return d.getTime()===now.getTime();
+    if(period==='week')return d>=startOfWeek(now);
+    return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
+  });
+  document.getElementById('activityCount').textContent=filtered.length;
+  document.getElementById('activityLiters').textContent=filtered.reduce((s,r)=>s+(Number(r.liters)||0),0).toLocaleString('es-CL');
+  document.getElementById('activityList').innerHTML=filtered.length?filtered.map(recordHTML).join(''):'<div class="empty">No hay actividad en este período.</div>';
+}
+function refreshAll(){
+  renderHome();renderTasks();renderHistory();renderActivity(currentActivity);renderMarks();
+}
+function downloadFile(name,content,type){
+  const blob=new Blob([content],{type});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();
+  URL.revokeObjectURL(url);
+}
+function exportCSV(){
+  const rows=[['Lugar','Tipo','Litros','Estado','Fecha','Observaciones']];
+  records.forEach(r=>rows.push([r.place,r.type,r.liters,r.status,r.date,r.notes||'']));
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\n');
+  downloadFile('AgroGPS-registros.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
+}
+function backupJSON(){
+  downloadFile('AgroGPS-respaldo.json',JSON.stringify({records,marks},null,2),'application/json');
+}
+function restoreJSON(event){
+  const file=event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const data=JSON.parse(reader.result);
+      if(!Array.isArray(data.records)||!Array.isArray(data.marks))throw new Error();
+      if(!confirm('La restauración reemplazará los datos actuales. ¿Continuar?'))return;
+      records=data.records;marks=data.marks;saveData();refreshAll();
+      alert('Copia restaurada correctamente.');
+    }catch(e){alert('El archivo no es un respaldo válido de AgroGPS.');}
+    event.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+loadData();
+document.getElementById('date').value=today();
+refreshAll();
+</script>
+</body>
+</html>
